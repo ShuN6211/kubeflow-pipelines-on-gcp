@@ -1,0 +1,22 @@
+apiVersion: v1
+data:
+  dbHost: ${CLOUD_SQL_PRIVATE_IP}
+  mysqlHost: ${CLOUD_SQL_PRIVATE_IP}
+kind: ConfigMap
+metadata:
+  labels:
+    application-crd-id: kubeflow-pipelines
+  name: pipeline-install-config
+  namespace: kubeflow
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  labels:
+    application-crd-id: kubeflow-pipelines
+  name: mysql-secret
+  namespace: kubeflow
+type: Opaque
+stringData:
+  username: root
+  password: ${DB_PASSWORD}

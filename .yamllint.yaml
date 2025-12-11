@@ -1,0 +1,63 @@
+extends: default
+
+rules:
+  # 行は長めでも許容 (K8s manifest は annotation 等で長くなりがち)
+  line-length:
+    max: 120
+    level: warning
+
+  # インデントは 2 スペース (K8s の一般的な書式)
+  indentation:
+    spaces: 2
+    indent-sequences: true
+
+  # コメントは # の後に最低1スペース
+  comments:
+    min-spaces-from-content: 1
+
+  # document-start は不要（Kubernetesでは一般的でない）
+  document-start: disable
+
+  # document-end は不要
+  document-end: disable
+
+  # truthy チェックは緩和 (K8s では "on", "off", "yes", "no" も使う)
+  truthy:
+    allowed-values: ['true', 'false', 'on', 'off', 'yes', 'no']
+    check-keys: false
+
+  # 空行チェックを緩和
+  empty-lines:
+    max: 3
+    max-start: 1
+    max-end: 1
+
+  # ファイル末尾の改行は警告レベル
+  new-line-at-end-of-file:
+    level: warning
+
+  # 配列/辞書のスペース設定を緩和
+  brackets:
+    max-spaces-inside: 1
+    max-spaces-inside-empty: 0
+
+  braces:
+    max-spaces-inside: 1
+    max-spaces-inside-empty: 0
+
+  # Key重複チェック (重要なので維持)
+  key-duplicates: enable
+
+  # 末尾スペースチェック (重要なので維持)
+  trailing-spaces: enable
+
+  # Octal値チェック（K8sでは重要）
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: false
+
+  # 浮動小数点値チェックを緩和
+  float-values:
+    forbid-inf: true
+    forbid-nan: true
+    forbid-scientific-notation: false

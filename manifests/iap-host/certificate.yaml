@@ -1,0 +1,8 @@
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: kfp-ui-certificate
+  namespace: kubeflow
+spec:
+  domains:
+    - kubeflow.example.net # FIXME 自分のドメインに置き換える

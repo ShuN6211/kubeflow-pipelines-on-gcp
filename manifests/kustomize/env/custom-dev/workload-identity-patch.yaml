@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ml-pipeline-ui
+  namespace: kubeflow
+  annotations:
+    iam.gke.io/gcp-service-account: kfp-system@${GCP_PROJECT_ID}.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ml-pipeline-visualizationserver
+  namespace: kubeflow
+  annotations:
+    iam.gke.io/gcp-service-account: kfp-system@${GCP_PROJECT_ID}.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline-runner
+  namespace: kubeflow
+  annotations:
+    iam.gke.io/gcp-service-account: kfp-user@${GCP_PROJECT_ID}.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubeflow-pipelines-container-builder
+  namespace: kubeflow
+  annotations:
+    iam.gke.io/gcp-service-account: kfp-user@${GCP_PROJECT_ID}.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubeflow-pipelines-viewer
+  namespace: kubeflow
+  annotations:
+    iam.gke.io/gcp-service-account: kfp-user@${GCP_PROJECT_ID}.iam.gserviceaccount.com

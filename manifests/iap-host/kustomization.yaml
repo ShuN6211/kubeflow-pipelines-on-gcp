@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+metadata:
+  name: kubeflow-custom-manifests
+
+resources:
+  - backend-config.yaml
+  - certificate.yaml
+  - ingress.yaml
+  - iap-secret.yaml
+
+namespace: kubeflow
+
+# 共通ラベルを全リソースに適用
+commonLabels:
+  app.kubernetes.io/name: kubeflow-pipelines
+  app.kubernetes.io/component: custom-manifests
+  app.kubernetes.io/managed-by: kustomize
+
+# 共通アノテーションを全リソースに適用
+commonAnnotations:
+  deployment.kubernetes.io/revision: "1"
+  managed-by: "kfp-project"

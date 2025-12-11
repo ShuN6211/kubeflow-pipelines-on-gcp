@@ -1,0 +1,19 @@
+# Terraform Build Module Configuration
+# This module sets up Workload Identity for GitHub Actions
+
+# ======================================
+# GCP Project Configuration
+# ======================================
+project_id = "your-project-id"
+
+# ======================================
+# GitHub Configuration
+# ======================================
+github_owner      = "your-github-username"
+github_repository = "your-github-username/kfp-project"
+
+# ======================================
+# Terraform Service Account
+# ======================================
+# This should match the service account created by setup_tf_sa.sh
+terraform_service_account = "kubeflow-terraform@your-project-id.iam.gserviceaccount.com"

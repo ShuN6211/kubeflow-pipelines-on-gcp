@@ -1,0 +1,116 @@
+name: Deploy Kubeflow Manifests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "manifests/**"
+      - ".github/workflows/deploy-kubeflow-manifests.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: kubeflow-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GKE_CLUSTER: ${{ vars.GKE_CLUSTER }}
+  GKE_LOCATION: ${{ vars.GKE_LOCATION }}
+  GKE_PROJECT: ${{ vars.GKE_PROJECT }}
+  KFP_VERSION: ${{ vars.KFP_VERSION || '2.14.4' }}
+  CERT_MANAGER_VERSION: ${{ vars.CERT_MANAGER_VERSION || 'v1.18.2' }}
+  USE_GKE_GCLOUD_AUTH_PLUGIN: "True"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Auth via Workload Identity Federation
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.TERRAFORM_SERVICE_ACCOUNT }}
+
+      - name: Get ephemeral kubeconfig for GKE
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          location: ${{ env.GKE_LOCATION }}
+          project_id: ${{ env.GKE_PROJECT }}
+
+      - name: Apply KFP cluster-scoped resources
+        run: |
+          echo "=== Apply KFP cluster-scoped (${KFP_VERSION}) ==="
+          KFP_BASE="github.com/kubeflow/pipelines/manifests/kustomize"
+          kubectl apply --server-side --force-conflicts \
+            -k "${KFP_BASE}/cluster-scoped-resources?ref=${KFP_VERSION}"
+
+      - name: Wait for Application CRD
+        run: |
+          kubectl wait --for=condition=Established --timeout=180s crd/applications.app.k8s.io
+
+      - name: Install cert-manager
+        run: |
+          CERT_MANAGER_URL="https://github.com/cert-manager/cert-manager/releases/download"
+          kubectl apply -f "${CERT_MANAGER_URL}/${CERT_MANAGER_VERSION}/cert-manager.yaml"
+
+      - name: Wait for cert-manager to be ready
+        run: |
+          kubectl wait --for=condition=Ready pod \
+            -l app.kubernetes.io/instance=cert-manager \
+            -n cert-manager --timeout=300s
+
+      - name: Apply KFP env cert-manager (platform-agnostic)
+        run: |
+          KFP_BASE="github.com/kubeflow/pipelines/manifests/kustomize"
+          kubectl apply --server-side --force-conflicts \
+            -k "${KFP_BASE}/env/cert-manager/platform-agnostic-k8s-native?ref=${KFP_VERSION}"
+
+      - name: Apply custom environment
+        env:
+          IAP_CLIENT_ID: ${{ secrets.IAP_CLIENT_ID }}
+          IAP_CLIENT_SECRET: ${{ secrets.IAP_CLIENT_SECRET }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "=== Apply custom env ==="
+          # Disable command echoing to avoid exposing secrets in logs
+          set +x
+          kubectl kustomize manifests/kustomize/env/custom-dev \
+            | envsubst '$IAP_CLIENT_ID $IAP_CLIENT_SECRET $DB_PASSWORD' \
+            | kubectl apply --server-side --force-conflicts -f -
+          set -x
+
+      - name: Verify deployment
+        run: |
+          echo "=== Verify Kubeflow Deployment ==="
+          echo "--- Pods ---"
+          kubectl get pods -n kubeflow
+          echo "--- Ingress ---"
+          kubectl get ingress -n kubeflow
+          echo "--- Certificates ---"
+          kubectl get certificate -n kubeflow
+          echo "--- BackendConfig ---"
+          kubectl get backendconfig -n kubeflow
+
+      - name: Debug on failure
+        if: failure()
+        run: |
+          echo "=== Debug Information ==="
+          echo "--- Pod Details ---"
+          kubectl describe pods -n kubeflow
+          echo "--- Recent Events ---"
+          kubectl get events -n kubeflow --sort-by='.lastTimestamp' | tail -50
+          echo "--- cert-manager Status ---"
+          kubectl get pods -n cert-manager
+          kubectl get certificates -n kubeflow
+          kubectl describe certificates -n kubeflow

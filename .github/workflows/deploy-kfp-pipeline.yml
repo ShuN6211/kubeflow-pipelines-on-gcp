@@ -1,0 +1,75 @@
+name: Deploy KFP Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      pipeline_name:
+        required: true
+        type: string
+        description: "Pipeline name (e.g., gen-text2img)"
+      pipeline_def_file:
+        required: true
+        type: string
+        description: "Path to pipeline definition file"
+      pipeline_package:
+        required: true
+        type: string
+        description: "Output YAML filename"
+
+env:
+  KUBEFLOW_HOST: ${{ secrets.KUBEFLOW_HOST }}
+  IAP_CLIENT_ID: ${{ secrets.IAP_CLIENT_ID }}
+  PIPELINE_VERSION_NAME: ${{ github.sha }}
+
+jobs:
+  compile-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - id: auth
+        name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.TERRAFORM_SERVICE_ACCOUNT }}
+          token_format: "id_token"
+          id_token_audience: ${{ env.IAP_CLIENT_ID }}
+          id_token_include_email: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: 3.12
+          architecture: "x64"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "latest"
+
+      - name: Compile pipeline
+        run: |
+          echo "**********************************************"
+          echo "Compile ${{ inputs.pipeline_def_file }}"
+          echo "**********************************************"
+          uv run kfp dsl compile --py "${{ inputs.pipeline_def_file }}" --output "${{ inputs.pipeline_package }}"
+          if [ ! -s "${{ inputs.pipeline_package }}" ]; then
+            echo "ERROR: Pipeline package '${{ inputs.pipeline_package }}' was not created or is empty."
+            exit 1
+          fi
+      - name: Deploy pipeline
+        env:
+          IAP_ID_TOKEN: ${{ steps.auth.outputs.id_token }}
+          PIPELINE_NAME: ${{ inputs.pipeline_name }}
+          PIPELINE_PACKAGE: ${{ inputs.pipeline_package }}
+        run: |
+          echo "**********************************************"
+          echo "Deploy ${{ env.PIPELINE_NAME }}"
+          echo "**********************************************"
+          uv run python kfp_project/deploy_kfp_pipeline.py

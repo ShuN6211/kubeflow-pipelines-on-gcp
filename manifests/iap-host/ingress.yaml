@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kfp-ui-ingress
+  namespace: kubeflow
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    kubernetes.io/ingress.global-static-ip-name: "kfp-ui-ip"
+    # マネージド証明書をIngressに紐付けます
+    networking.gke.io/managed-certificates: "kfp-ui-certificate"
+spec:
+  ingressClassName: gce
+  defaultBackend:
+    service:
+      name: ml-pipeline-ui
+      port:
+        number: 80

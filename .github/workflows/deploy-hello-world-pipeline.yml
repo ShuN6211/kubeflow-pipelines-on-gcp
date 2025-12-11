@@ -1,0 +1,20 @@
+name: deploy-hello-world-pipeline
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "kfp_project/pipelines/hello_world/**/*"
+      - "kfp_project/components/**/*"
+      - ".github/workflows/deploy-hello-world-pipeline.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-kfp-pipeline.yml
+    with:
+      pipeline_name: "hello-world"
+      pipeline_def_file: "kfp_project/pipelines/hello_world/pipeline_def.py"
+      pipeline_package: "hello-world.yaml"
+    secrets: inherit

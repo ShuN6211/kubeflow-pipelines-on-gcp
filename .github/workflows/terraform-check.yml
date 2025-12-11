@@ -1,0 +1,110 @@
+name: terraform
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "terraform/**"
+  pull_request:
+    paths:
+      - "terraform/**"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Run terraform apply"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  terraform-plan:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+      pull-requests: write
+
+    steps:
+      # Checkout
+      - uses: actions/checkout@v4
+
+      # Workload Identity 認証
+      - id: "auth"
+        name: "Authenticate to Google Cloud"
+        uses: "google-github-actions/auth@v3"
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.TERRAFORM_SERVICE_ACCOUNT }}
+
+      # Terraform Setup
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.6.0
+
+      # Terraform Format Check
+      - name: Terraform fmt
+        id: fmt
+        run: terraform fmt -check -recursive -diff
+        working-directory: terraform/
+        continue-on-error: true
+
+      # Terraform Init
+      - name: Terraform Init
+        id: init
+        run: terraform init
+        working-directory: terraform/
+
+      # Terraform Validate
+      - name: Terraform Validate
+        id: validate
+        run: terraform validate -no-color
+        working-directory: terraform/
+
+      # Terraform Plan
+      - name: Terraform Plan
+        id: plan-env
+        run: terraform plan -no-color
+        working-directory: terraform/
+        env:
+          TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
+
+  terraform-apply:
+    needs: terraform-plan
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    if: |
+      (github.event_name == 'workflow_dispatch' && inputs.apply == true) ||
+      (github.ref == 'refs/heads/main' && github.event_name == 'push')
+
+    steps:
+      # Checkout
+      - uses: actions/checkout@v4
+
+      # Workload Identity 認証
+      - id: "auth"
+        name: "Authenticate to Google Cloud"
+        uses: "google-github-actions/auth@v3"
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.TERRAFORM_SERVICE_ACCOUNT }}
+
+      # Terraform Setup
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.6.0
+
+      # Terraform Init
+      - name: Terraform Init
+        id: init
+        run: terraform init
+        working-directory: terraform/
+
+      # Terraform Apply
+      - name: Terraform Apply
+        run: terraform apply -auto-approve -input=false
+        working-directory: terraform/
+        env:
+          TF_VAR_db_password: ${{ secrets.DB_PASSWORD }}
